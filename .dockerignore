@@ -1,0 +1,10 @@
+node_modules
+.env
+.env.sample
+.git
+.gitignore
+.superpowers
+db
+tests
+*.md
+test.txt
