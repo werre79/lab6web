@@ -1,0 +1,372 @@
+openapi: 3.0.3
+info:
+  title: URL Shortener API
+  version: 1.0.0
+  description: >
+    Design-first RESTful API for shortening URLs, managing link records,
+    and redirecting short codes with click counting.
+  contact:
+    name: Шутяк Володимир
+    email: shvladim1106@gmail.com
+  license:
+    name: ISC
+    url: https://opensource.org/license/isc
+servers:
+  - url: /
+    description: Current server instance (default http://localhost:8080)
+security:
+  - {}
+tags:
+  - name: Health
+    description: Service health and PostgreSQL connectivity checks
+  - name: Links
+    description: CRUD operations for shortened links
+  - name: Redirect
+    description: Public redirection by short code
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags:
+        - Health
+      summary: Check service and database health
+      description: Executes a lightweight PostgreSQL check (`SELECT 1`) and reports service readiness.
+      responses:
+        "200":
+          description: Service and database are healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Database is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: SERVICE_UNAVAILABLE
+                  message: Database is unavailable
+
+  /api/links:
+    post:
+      operationId: createLink
+      tags:
+        - Links
+      summary: Create a shortened link
+      description: >
+        Creates a new short link for a valid http/https URL. Generates a 6-character
+        Base62 code automatically when `alias` is omitted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLinkRequest"
+      responses:
+        "201":
+          description: Short link created
+          headers:
+            Location:
+              description: URI of the newly created link resource
+              schema:
+                type: string
+              example: /api/links/aB3xK9
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Link"
+        "400":
+          description: Invalid request body, URL, or alias format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: originalUrl must be a valid http or https URL
+        "409":
+          description: Requested custom alias is already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: CONFLICT
+                  message: Alias "my-article" is already in use
+
+    get:
+      operationId: listLinks
+      tags:
+        - Links
+      summary: List all shortened links
+      description: Returns all stored shortened links ordered by creation timestamp descending.
+      responses:
+        "200":
+          description: List of shortened links
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkListResponse"
+
+  /api/links/{code}:
+    parameters:
+      - $ref: "#/components/parameters/LinkCodePath"
+    get:
+      operationId: getLinkByCode
+      tags:
+        - Links
+      summary: Get metadata for a shortened link
+      description: Returns original URL, short URL, click count, and timestamps for the given code.
+      responses:
+        "200":
+          description: Link metadata found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Link"
+        "404":
+          description: Short link not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Link with code "missing" was not found
+
+    patch:
+      operationId: updateLink
+      tags:
+        - Links
+      summary: Update the target URL of an existing short link
+      description: Replaces `originalUrl` for the given short code while preserving `code` and `clicks`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLinkRequest"
+      responses:
+        "200":
+          description: Link updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Link"
+        "400":
+          description: Invalid request body or target URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  message: originalUrl must be a valid http or https URL
+        "404":
+          description: Short link not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Link with code "missing" was not found
+
+    delete:
+      operationId: deleteLink
+      tags:
+        - Links
+      summary: Delete a shortened link
+      description: Deletes the short link identified by `code`.
+      responses:
+        "204":
+          description: Short link deleted (no response body)
+        "404":
+          description: Short link not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Link with code "missing" was not found
+
+  /{code}:
+    parameters:
+      - $ref: "#/components/parameters/LinkCodePath"
+    get:
+      operationId: redirectByCode
+      tags:
+        - Redirect
+      summary: Redirect to the original URL
+      description: >
+        Atomically increments the click counter and responds with HTTP 302 Found
+        pointing to `originalUrl` in the `Location` header.
+      responses:
+        "302":
+          description: Temporary redirect to the original URL
+          headers:
+            Location:
+              description: Target destination URL
+              required: true
+              schema:
+                type: string
+                format: uri
+              example: https://example.com/articles/express-5
+        "404":
+          description: Short link not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: NOT_FOUND
+                  message: Link with code "missing" was not found
+
+components:
+  parameters:
+    LinkCodePath:
+      name: code
+      in: path
+      required: true
+      description: Auto-generated short code or custom alias
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 32
+        example: aB3xK9
+
+  schemas:
+    CreateLinkRequest:
+      type: object
+      required:
+        - originalUrl
+      properties:
+        originalUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Destination URL using http or https scheme
+          example: https://example.com/articles/express-5
+        alias:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{3,32}$"
+          minLength: 3
+          maxLength: 32
+          description: Optional custom short code (cannot match reserved system routes)
+          example: my-article
+
+    UpdateLinkRequest:
+      type: object
+      required:
+        - originalUrl
+      properties:
+        originalUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: New destination URL using http or https scheme
+          example: https://example.com/articles/express-5-updated
+
+    Link:
+      type: object
+      required:
+        - code
+        - originalUrl
+        - shortUrl
+        - clicks
+        - createdAt
+        - updatedAt
+      properties:
+        code:
+          type: string
+          example: aB3xK9
+        originalUrl:
+          type: string
+          format: uri
+          example: https://example.com/articles/express-5
+        shortUrl:
+          type: string
+          format: uri
+          example: http://localhost:8080/aB3xK9
+        clicks:
+          type: integer
+          minimum: 0
+          example: 0
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-11-30T00:00:00.000Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2026-11-30T00:00:00.000Z"
+
+    LinkListResponse:
+      type: object
+      required:
+        - items
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Link"
+        total:
+          type: integer
+          minimum: 0
+          example: 1
+
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - database
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+          example: ok
+        database:
+          type: string
+          enum:
+            - connected
+          example: connected
+
+    ErrorDetail:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          example: originalUrl must be a valid http or https URL
+        details:
+          type: array
+          items:
+            type: string
+          example:
+            - originalUrl must use http or https protocol
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
