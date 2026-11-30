@@ -1,9 +1,13 @@
 import 'dotenv/config';
 import { config } from './config/env.js';
-import { pgp, checkDbHealth } from './db/index.js';
+import { db, pgp, checkDbHealth } from './db/index.js';
 import { createApp } from './app.js';
 
-const app = createApp({ checkDbHealth });
+const app = createApp({
+  db,
+  checkDbHealth,
+  baseUrl: config.baseUrl,
+});
 
 const server = app.listen(config.port, () => {
   console.log(`Server listening on ${config.baseUrl} (port ${config.port})`);
