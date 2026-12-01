@@ -3,25 +3,19 @@
 # and cover every operation and status code defined in openapi.yaml:
 # 200, 201, 204, 302, 400, 404, 409, 503.
 
-# ------------------------------------------------------------------------------
 # 1. GET /health -> 200 OK (database connected)
-# ------------------------------------------------------------------------------
 curl -X 'GET' \
   'http://localhost:8080/health' \
   -H 'accept: */*'
 # Observed: HTTP 200 | {"status":"ok","database":"connected"}
 
-# ------------------------------------------------------------------------------
 # 2. GET /health -> 503 Service Unavailable (after `docker compose stop db`)
-# ------------------------------------------------------------------------------
 curl -X 'GET' \
   'http://localhost:8080/health' \
   -H 'accept: */*'
 # Observed: HTTP 503 | {"error":{"code":"SERVICE_UNAVAILABLE","message":"Database is unavailable"}}
 
-# ------------------------------------------------------------------------------
 # 3. POST /api/links -> 201 Created (auto-generated code)
-# ------------------------------------------------------------------------------
 curl -X 'POST' \
   'http://localhost:8080/api/links' \
   -H 'accept: */*' \
@@ -31,9 +25,7 @@ curl -X 'POST' \
 }'
 # Observed: HTTP 201 | code: "RA548L", Location: /api/links/RA548L
 
-# ------------------------------------------------------------------------------
 # 4. POST /api/links -> 201 Created (custom alias)
-# ------------------------------------------------------------------------------
 curl -X 'POST' \
   'http://localhost:8080/api/links' \
   -H 'accept: */*' \
@@ -44,9 +36,7 @@ curl -X 'POST' \
 }'
 # Observed: HTTP 201 | code: "my-demo", Location: /api/links/my-demo
 
-# ------------------------------------------------------------------------------
 # 5. POST /api/links -> 409 Conflict (duplicate alias)
-# ------------------------------------------------------------------------------
 curl -X 'POST' \
   'http://localhost:8080/api/links' \
   -H 'accept: */*' \
@@ -57,9 +47,7 @@ curl -X 'POST' \
 }'
 # Observed: HTTP 409 | {"error":{"code":"CONFLICT","message":"Alias \"my-demo\" is already in use"}}
 
-# ------------------------------------------------------------------------------
 # 6. POST /api/links -> 400 Bad Request (disallowed protocol)
-# ------------------------------------------------------------------------------
 curl -X 'POST' \
   'http://localhost:8080/api/links' \
   -H 'accept: */*' \
@@ -69,50 +57,38 @@ curl -X 'POST' \
 }'
 # Observed: HTTP 400 | {"error":{"code":"VALIDATION_ERROR","message":"originalUrl must use http or https protocol","details":["Only http: and https: protocols are allowed"]}}
 
-# ------------------------------------------------------------------------------
 # 7. GET /api/links -> 200 OK (list all links)
-# ------------------------------------------------------------------------------
 curl -X 'GET' \
   'http://localhost:8080/api/links' \
   -H 'accept: */*'
 # Observed: HTTP 200 | {"items":[...],"total":2}
 
-# ------------------------------------------------------------------------------
 # 8. GET /{code} -> 302 Found (redirect + increment clicks)
-# ------------------------------------------------------------------------------
 curl -X 'GET' \
   'http://localhost:8080/my-demo' \
   -H 'accept: */*'
 # Observed via curl -i (no -L): HTTP 302 Found, Location: http://localhost:8080/health
 # Note: in Swagger UI browser fetch follows 302 transparently to /health (200).
 
-# ------------------------------------------------------------------------------
 # 9. GET /{code} -> 404 Not Found (unknown short code)
-# ------------------------------------------------------------------------------
 curl -X 'GET' \
   'http://localhost:8080/missing-code' \
   -H 'accept: */*'
 # Observed: HTTP 404 | {"error":{"code":"NOT_FOUND","message":"Link with code \"missing-code\" was not found"}}
 
-# ------------------------------------------------------------------------------
 # 10. GET /api/links/{code} -> 200 OK (metadata with incremented clicks)
-# ------------------------------------------------------------------------------
 curl -X 'GET' \
   'http://localhost:8080/api/links/my-demo' \
   -H 'accept: */*'
 # Observed: HTTP 200 | clicks: 1
 
-# ------------------------------------------------------------------------------
 # 11. GET /api/links/{code} -> 404 Not Found
-# ------------------------------------------------------------------------------
 curl -X 'GET' \
   'http://localhost:8080/api/links/missing-code' \
   -H 'accept: */*'
 # Observed: HTTP 404 | {"error":{"code":"NOT_FOUND","message":"Link with code \"missing-code\" was not found"}}
 
-# ------------------------------------------------------------------------------
 # 12. PATCH /api/links/{code} -> 200 OK (update target URL)
-# ------------------------------------------------------------------------------
 curl -X 'PATCH' \
   'http://localhost:8080/api/links/my-demo' \
   -H 'accept: */*' \
@@ -120,9 +96,7 @@ curl -X 'PATCH' \
   -d '{"originalUrl": "https://nodejs.org"}'
 # Observed: HTTP 200 | originalUrl updated to "https://nodejs.org", clicks preserved (1)
 
-# ------------------------------------------------------------------------------
 # 13. PATCH /api/links/{code} -> 400 Bad Request (invalid target URL)
-# ------------------------------------------------------------------------------
 curl -X 'PATCH' \
   'http://localhost:8080/api/links/my-demo' \
   -H 'accept: */*' \
@@ -130,9 +104,7 @@ curl -X 'PATCH' \
   -d '{"originalUrl": "not-a-url"}'
 # Observed: HTTP 400 | {"error":{"code":"VALIDATION_ERROR","message":"originalUrl must be a valid URL"}}
 
-# ------------------------------------------------------------------------------
 # 14. PATCH /api/links/{code} -> 404 Not Found
-# ------------------------------------------------------------------------------
 curl -X 'PATCH' \
   'http://localhost:8080/api/links/missing-code' \
   -H 'accept: */*' \
@@ -140,17 +112,13 @@ curl -X 'PATCH' \
   -d '{"originalUrl": "https://nodejs.org"}'
 # Observed: HTTP 404 | {"error":{"code":"NOT_FOUND","message":"Link with code \"missing-code\" was not found"}}
 
-# ------------------------------------------------------------------------------
 # 15. DELETE /api/links/{code} -> 204 No Content
-# ------------------------------------------------------------------------------
 curl -X 'DELETE' \
   'http://localhost:8080/api/links/my-demo' \
   -H 'accept: */*'
 # Observed: HTTP 204 No Content (empty body)
 
-# ------------------------------------------------------------------------------
 # 16. DELETE /api/links/{code} -> 404 Not Found (repeat after deletion)
-# ------------------------------------------------------------------------------
 curl -X 'DELETE' \
   'http://localhost:8080/api/links/my-demo' \
   -H 'accept: */*'
